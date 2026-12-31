@@ -1,5 +1,6 @@
 package com.codewalnut.catalog.exceptions;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -21,11 +22,13 @@ import java.util.Map;
  *  MissingServletRequestParameterException — required param absent → 400
  *  Throwable                        — catch-all → 500, detail hidden from client
  */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
+        log.warn("Request failed with status {}: {}", ex.getStatusCode(), ex.getReason());
         return ResponseEntity
                 .status(ex.getStatusCode())
                 .body(Map.of("error", ex.getReason() != null ? ex.getReason() : ex.getMessage()));
@@ -37,22 +40,26 @@ public class GlobalExceptionHandler {
                 .findFirst()
                 .map(fe -> fe.getField() + " " + fe.getDefaultMessage())
                 .orElse("Validation failed");
+        log.warn("Validation failed: {}", message);
         return ResponseEntity.badRequest().body(Map.of("error", message));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> handleUnreadable(HttpMessageNotReadableException ex) {
         // Covers malformed JSON and type mismatches (e.g. active: 123 instead of boolean)
+        log.warn("Unreadable request body: {}", ex.getMessage());
         return ResponseEntity.badRequest().body(Map.of("error", "Invalid request body"));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<Map<String, String>> handleMissingParam(MissingServletRequestParameterException ex) {
+        log.warn("Missing required parameter: {}", ex.getParameterName());
         return ResponseEntity.badRequest().body(Map.of("error", ex.getParameterName() + " parameter is required"));
     }
 
     @ExceptionHandler(Throwable.class)
     public ResponseEntity<Map<String, String>> handleUnexpected(Throwable ex) {
+        log.error("Unexpected error", ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "An unexpected error occurred"));

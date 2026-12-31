@@ -1,5 +1,6 @@
 package com.codewalnut.auth;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -18,11 +19,13 @@ import java.util.Map;
  *  2. MethodArgumentNotValidException — @Valid / @NotBlank constraint violations → 400
  *  3. Throwable — catch-all for unexpected errors → 500 (message hidden from client)
  */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
+        log.warn("Request failed with status {}: {}", ex.getStatusCode(), ex.getReason());
         return ResponseEntity
                 .status(ex.getStatusCode())
                 .body(Map.of("error", ex.getReason() != null ? ex.getReason() : ex.getMessage()));
@@ -34,12 +37,13 @@ public class GlobalExceptionHandler {
                 .findFirst()
                 .map(fe -> fe.getField() + " " + fe.getDefaultMessage())
                 .orElse("Validation failed");
+        log.warn("Validation failed: {}", message);
         return ResponseEntity.badRequest().body(Map.of("error", message));
     }
 
     @ExceptionHandler(Throwable.class)
     public ResponseEntity<Map<String, String>> handleUnexpected(Throwable ex) {
-        // Log internally but never expose internal detail to the client
+        log.error("Unexpected error", ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "An unexpected error occurred"));

@@ -3,10 +3,12 @@ package com.codewalnut.catalog.controller;
 import com.codewalnut.catalog.service.CatalogService;
 import com.codewalnut.catalog.service.SearchResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/products")
 public class CatalogController {
@@ -48,7 +50,10 @@ public class CatalogController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid size parameter");
         }
 
-        return service.search(q, category, pageInt, sizeInt);
+        log.info("Search request — q='{}', category='{}', page={}, size={}", q, category, pageInt, sizeInt);
+        SearchResponse response = service.search(q, category, pageInt, sizeInt);
+        log.info("Search returned {} of {} total results", response.items().size(), response.total());
+        return response;
     }
 
     public record VisibilityRequest(Boolean active) {}
@@ -58,6 +63,7 @@ public class CatalogController {
     public void visibility(@PathVariable String id, @RequestBody VisibilityRequest body) {
         if (body.active() == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "active is required");
+        log.info("Visibility update — product '{}' set to active={}", id, body.active());
         service.setVisibility(id, body.active());
     }
 }

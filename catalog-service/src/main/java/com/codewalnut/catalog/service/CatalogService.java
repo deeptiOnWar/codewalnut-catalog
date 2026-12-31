@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
-
 import com.codewalnut.catalog.model.Product;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.*;
@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @Service
 public class CatalogService {
 
@@ -41,7 +42,6 @@ public class CatalogService {
 
         // Always restrict to active products
         Criteria criteria = Criteria.where("active").is(true);
-
         if (!normQ.isEmpty()) {
             // Pattern.quote makes regex characters literal — no injection from user input
             criteria = criteria.and("nameKey").regex("^" + Pattern.quote(normQ));
@@ -56,6 +56,8 @@ public class CatalogService {
         long total = mongo.count(new Query(criteria), Product.class);
         long totalPages = total == 0 ? 0 : (long) Math.ceil((double) total / size);
 
+        log.debug("Search query — normQ='{}', category='{}', total={}, totalPages={}", normQ, normCat, total, totalPages);
+
         // Pagination applied in MongoDB (skip/limit), not in Java
         Query pageQuery = new Query(criteria).with(sort).skip((long) page * size).limit(size);
         List<SearchResponse.ProductView> items = mongo.find(pageQuery, Product.class)
@@ -67,12 +69,14 @@ public class CatalogService {
     }
 
     public void setVisibility(String id, boolean active) {
-        if (!mongo.exists(new Query(Criteria.where("_id").is(id)), Product.class))
+        if (!mongo.exists(new Query(Criteria.where("_id").is(id)), Product.class)) {
+            log.warn("Visibility update failed — product '{}' not found", id);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: " + id);
-
+        }
         mongo.updateFirst(
                 new Query(Criteria.where("_id").is(id)),
                 new Update().set("active", active),
                 Product.class);
+        log.info("Product '{}' visibility updated to active={}", id, active);
     }
 }
