@@ -1,11 +1,18 @@
-.gradle/
-build/
+# Build outputs
 target/
-*.class
-*.jar
-!gradle/wrapper/gradle-wrapper.jar
+build/
+.gradle/
+
+# IDE
 .idea/
 *.iml
+
+# Java
+*.class
+*.jar
+
+# Node
 node_modules/
 ui/dist/
 ui/.env.local
+package-lock.json
