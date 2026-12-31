@@ -1,5 +1,7 @@
-package com.codewalnut.catalog;
+package com.codewalnut.catalog.controller;
 
+import com.codewalnut.catalog.service.CatalogService;
+import com.codewalnut.catalog.service.SearchResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;

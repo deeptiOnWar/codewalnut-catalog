@@ -1,4 +1,4 @@
-package com.codewalnut.catalog;
+package com.codewalnut.catalog.config;
 
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;

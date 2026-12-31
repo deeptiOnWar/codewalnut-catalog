@@ -1,9 +1,11 @@
-package com.codewalnut.catalog;
+package com.codewalnut.catalog.service;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+
+import com.codewalnut.catalog.model.Product;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.*;

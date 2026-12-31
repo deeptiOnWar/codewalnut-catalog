@@ -1,5 +1,7 @@
 package com.codewalnut.catalog;
 
+import com.codewalnut.catalog.model.Product;
+import com.codewalnut.catalog.service.CatalogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

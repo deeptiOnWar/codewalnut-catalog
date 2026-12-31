@@ -1,5 +1,6 @@
 package com.codewalnut.catalog;
 
+import com.codewalnut.catalog.service.SearchResponse;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;

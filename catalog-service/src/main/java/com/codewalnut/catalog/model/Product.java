@@ -1,4 +1,4 @@
-package com.codewalnut.catalog;
+package com.codewalnut.catalog.model;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;

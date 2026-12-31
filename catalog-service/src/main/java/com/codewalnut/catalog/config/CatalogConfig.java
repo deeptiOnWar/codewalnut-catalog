@@ -1,5 +1,6 @@
-package com.codewalnut.catalog;
+package com.codewalnut.catalog.config;
 
+import com.codewalnut.catalog.model.Product;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
 import org.springframework.boot.ApplicationRunner;

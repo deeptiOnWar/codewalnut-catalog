@@ -1,4 +1,6 @@
-package com.codewalnut.catalog;
+package com.codewalnut.catalog.service;
+
+import com.codewalnut.catalog.model.Product;
 
 import java.util.List;
 
