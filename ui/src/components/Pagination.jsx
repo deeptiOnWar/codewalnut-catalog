@@ -27,13 +27,18 @@ export default function Pagination({ page, totalPages, onPageChange }) {
           <button
             className="page-link"
             onClick={() => onPageChange(page + 1)}
-            disabled={page >= totalPages - 1}
+            disabled={page >= totalPages - 1 || page >= 999}
             aria-label="Next page"
           >
             Next &raquo;
           </button>
         </li>
       </ul>
+      {totalPages > 1000 && (
+        <p className="text-center text-muted small mt-1">
+          Showing first 1,000 pages. Narrow your search to see more.
+        </p>
+      )}
     </nav>
   )
 }

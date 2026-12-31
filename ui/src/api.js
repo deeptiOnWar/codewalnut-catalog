@@ -26,7 +26,11 @@ export async function searchProducts({ q, category, page, size, signal }) {
   params.set('page', page)
   params.set('size', size)
 
-  const { data } = await http.get(`/api/products/search?${params}`, { signal })
+  // URLSearchParams encodes spaces as '+' (form encoding).
+  // The backend keeps '+' as a literal plus sign, so spaces must be %20.
+  const qs = params.toString().replace(/\+/g, '%20')
+
+  const { data } = await http.get(`/api/products/search?${qs}`, { signal })
   return data  // { items, page, size, total, totalPages }
 }
 

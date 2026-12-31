@@ -15,8 +15,11 @@ export default function SearchPage({ onLogout }) {
   const [loading,    setLoading]    = useState(false)
   const [error,      setError]      = useState('')
 
-  const abortRef   = useRef(null)
-  const debounceRef = useRef(null)
+  const abortRef      = useRef(null)
+  const debounceRef   = useRef(null)
+  // Set to true when a q/category change resets page so the page-change
+  // effect knows not to fire a second search for that same reset.
+  const skipPageRef   = useRef(false)
 
   const isAdmin = auth.getRole() === 'ADMIN'
 
@@ -38,30 +41,47 @@ export default function SearchPage({ onLogout }) {
       })
       setResult(data)
     } catch (err) {
-      if (err.name === 'CanceledError' || err.name === 'AbortError') return
+      if (err.name === 'CanceledError' || err.name === 'AbortError') {
+        // A newer search is already in flight — do not touch loading state.
+        return
+      }
       if (err.response?.status === 401) {
         auth.clearSession()
         onLogout()
         return
       }
       setError(err.response?.data?.error || 'Search failed. Please try again.')
+      // Clear stale rows so the user does not read old results as the answer.
+      setResult(null)
     } finally {
-      setLoading(false)
+      // Only clear the spinner if this controller is still the active one,
+      // i.e. no newer search has replaced it.
+      if (abortRef.current === controller) {
+        setLoading(false)
+      }
     }
   }, [onLogout])
 
-  // Debounce q/category changes and reset to page 0
+  // Debounce q/category changes, reset to page 0, and run a single search.
+  // skipPageRef prevents the page-change effect below from firing a second
+  // search for the same reset.
   useEffect(() => {
     clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
+      skipPageRef.current = true
       setPage(0)
       doSearch(q, category, 0)
     }, DEBOUNCE_MS)
     return () => clearTimeout(debounceRef.current)
   }, [q, category]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Immediate search on page change
+  // Run a search when the user explicitly changes the page number.
+  // Skipped when the page was just reset by the q/category effect above.
   useEffect(() => {
+    if (skipPageRef.current) {
+      skipPageRef.current = false
+      return
+    }
     doSearch(q, category, page)
   }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
 

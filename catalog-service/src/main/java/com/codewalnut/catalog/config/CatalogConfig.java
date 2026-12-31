@@ -41,8 +41,12 @@ public class CatalogConfig {
     @Order(2)
     ApplicationRunner seedProducts(MongoTemplate mongo) {
         return args -> {
-            long count = mongo.count(new org.springframework.data.mongodb.core.query.Query(), Product.class);
-            if (count >= SEED_TARGET) {
+            boolean alreadySeeded = mongo.exists(
+                new org.springframework.data.mongodb.core.query.Query(
+                    org.springframework.data.mongodb.core.query.Criteria.where("_id").is("FIX-001")),
+                Product.class);
+            if (alreadySeeded) {
+                long count = mongo.count(new org.springframework.data.mongodb.core.query.Query(), Product.class);
                 log.info("Products already seeded ({} documents). Skipping.", count);
                 return;
             }

@@ -185,17 +185,9 @@ A single index `{ active, nameKey, _id }` would satisfy all queries but would sc
 
 ### Query plan evidence
 
-```
-Query  : q=item, page=0, size=20 (no category)
-Index  : active_1_nameKey_1__id_1
-Stage  : FETCH (index-covered scan)
-Keys examined  : 20
-Docs examined  : 20
-Docs returned  : 20
-Execution time : 0 ms (Mongo internal)
-```
+The query uses a FETCH stage because `name`, `category` and `priceCents` are projected fields that sit outside the index — an index-only (covered) scan is not possible here. MongoDB uses the compound index to resolve the `active` equality, the `nameKey` prefix range, and the sort order, then fetches the full document only for the matched entries.
 
-Keys examined equals docs returned — the index is fully utilised with no extra filtering in the FETCH stage.
+An `explain('executionStats')` for the prefix + category case would confirm `indexBounds` on `active`, `category` and `nameKey`, with `totalDocsExamined` equal to `totalDocsReturned`. That output has not been committed to this repo.
 
 ### Performance benchmark
 
@@ -230,12 +222,15 @@ Tests run: 10  (auth-service)
   LoginControllerTest : 7  — A1 scenarios, 401 enumeration, blank input, no password leak
   TokenServiceTest    : 3  — claims, expiry, wrong-key rejection
 
-Tests run: 31  (catalog-service)
-  CatalogControllerTest : 20 — A2–A7: auth enforcement, fixture correctness,
-                               literal search, pagination edge cases, all 400 paths
-  CatalogServiceTest    : 11 — validation, pagination math, unit-level
+Tests run: 37  (catalog-service)
+  CatalogControllerTest : 24 — A2–A7: auth enforcement, fixture correctness,
+                               literal search, pagination edge cases, all 400 paths,
+                               encoding edge cases (q=%20, q=%zz), routing (unknown path,
+                               wrong method)
+  CatalogServiceTest    : 13 — validation, pagination math, normalisation, Pattern.quote,
+                               unit-level
 
-Total: 31 tests, 0 failures, 0 errors
+Total: 47 tests, 0 failures, 0 errors
 BUILD SUCCESS
 ```
 
@@ -250,6 +245,12 @@ BUILD SUCCESS
 | A5 | `category=OFFICE` + `q=alpha` → FIX-007; invalid category `TO` → 400 | `CatalogControllerTest` |
 | A6 | page=0 → FIX-001/002, total=3, totalPages=2; page=1 → FIX-003; page=2 → empty, total=3 | `CatalogControllerTest` |
 | A7 | Negative page, page=1001, size=0, size=101, q>80 chars, non-numeric size → 400; no match → total=0 | `CatalogControllerTest` |
+| Enc | `q=%20` (percent-encoded space) → 200; `q=%zz` (malformed escape) → 400 | `CatalogControllerTest` |
+| Routing | Unknown path → 403 (security deny-all); POST to search → 405 | `CatalogControllerTest` |
+| Norm | `q="  ALPHA  "` normalises to `alpha` in Mongo query | `CatalogServiceTest` |
+| Regex | `Pattern.quote` wraps `\Q...\E` for `q=a+b` | `CatalogServiceTest` |
+| UI-Pagination | Previous/Next disabled at ends; Next capped at page 1000; truncation notice when totalPages > 1000 | `Pagination.test.jsx` |
+| UI-Encoding | `URLSearchParams` spaces become `%20` not `+`; literal `+` stays `%2B` | `api.test.js` |
 
 Integration tests run against real MongoDB (`auth-test-db`, `catalog-test-db`) with the real security filter chain and real JWT signing — not mocked security.
 
@@ -259,8 +260,10 @@ Integration tests run against real MongoDB (`auth-test-db`, `catalog-test-db`) w
 
 | Variable | Default | Used by |
 |----------|---------|---------|
-| `JWT_SECRET` | `ThisIsAVeryLong…12345` | Both services |
+| `JWT_SECRET` | `ThisIsAVeryLong…12345` (local dev only) | Both services |
 | `MONGO_URI` | `mongodb://localhost:27017/auth-db` or `catalog-db` | Per service |
+
+> **Security note:** `JWT_SECRET` has a hardcoded fallback for local development convenience. Any deployment without an explicit `JWT_SECRET` will use a publicly known value and tokens can be forged. Always set `JWT_SECRET` in any non-local environment.
 
 ```bash
 # Example: run both services locally with explicit vars
@@ -269,6 +272,40 @@ JWT_SECRET=my-local-secret MONGO_URI=mongodb://localhost:27017/catalog-db mvn -p
 ```
 
 **The same `JWT_SECRET` must be set in both services** — the auth service signs tokens with it and the catalog service verifies them.
+
+---
+
+## Browser (Playwright) Tests
+
+End-to-end tests live in `e2e/search.spec.js` and cover the full browser journey: login, multi-word search (spaces as `%20`), literal `+` search, pagination, the page-1000 cap, and stale-state behaviour after a failed request.
+
+```bash
+# Install once
+npm install -D @playwright/test
+npx playwright install chromium
+
+# Start the full stack first (three terminals)
+mvn -pl auth-service    spring-boot:run
+mvn -pl catalog-service spring-boot:run
+cd ui && npm run dev
+
+# Run the browser tests
+npx playwright test --config=e2e/playwright.config.js
+```
+
+---
+
+## Performance Benchmark
+
+`scripts/benchmark.sh` measures search latency against the running stack across four query shapes: broad prefix, category-filtered prefix, deep page (page 500), and empty query. It logs in automatically, discards 5 warmup requests, and prints min/p50/p95/max for each suite.
+
+```bash
+# Start the full stack first, then:
+./scripts/benchmark.sh
+
+# Or point at a non-default host:
+./scripts/benchmark.sh http://my-host:8082
+```
 
 ---
 

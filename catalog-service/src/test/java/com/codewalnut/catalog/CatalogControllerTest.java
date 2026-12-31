@@ -6,12 +6,16 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.TestPropertySource;
 
 import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -30,6 +34,7 @@ class CatalogControllerTest {
     private static final String SECRET = "ThisIsAVeryLongSecretKeyForJWTSigningThatIsAtLeast256BitsLong12345";
 
     @Autowired TestRestTemplate rest;
+    @LocalServerPort int port;
 
     private String viewerToken;
     private String adminToken;
@@ -201,6 +206,45 @@ class CatalogControllerTest {
         var body = rest.exchange("/api/products/search?q=zzznomatch", HttpMethod.GET, req, SearchResponse.class).getBody();
         assertThat(body.total()).isEqualTo(0L);
         assertThat(body.totalPages()).isEqualTo(0L);
+    }
+
+    // Encoding edge cases
+    @Test @DisplayName("Encoding — q=%20 (URL-encoded space) normalises correctly")
+    void q_percentEncodedSpace() {
+        var req = new HttpEntity<>(bearer(viewerToken));
+        // %20 is a space — 'alpha%20drill' normalises to 'alpha drill' which has no prefix match (no product named 'alpha drill ...')
+        // but it must NOT return 500 — it returns 200 with total 0
+        var res = rest.exchange("/api/products/search?q=alpha%20drill", HttpMethod.GET, req, SearchResponse.class);
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test @DisplayName("Encoding — q=%zz (malformed escape) → 400")
+    void q_malformedEscape_400() throws IOException {
+        // TestRestTemplate re-encodes % to %25, so %zz never reaches URLDecoder.
+        // Use raw HttpURLConnection to send the literal malformed escape.
+        HttpURLConnection conn = (HttpURLConnection)
+                new URL("http://localhost:" + port + "/api/products/search?q=%zz").openConnection();
+        conn.setRequestProperty("Authorization", "Bearer " + viewerToken);
+        conn.setRequestMethod("GET");
+        assertThat(conn.getResponseCode()).isEqualTo(400);
+        conn.disconnect();
+    }
+
+    @Test @DisplayName("Routing — unknown path → 403 (security deny-all)")
+    void unknownPath_403() {
+        var req = new HttpEntity<>(bearer(viewerToken));
+        // SecurityConfig uses anyRequest().denyAll() so unknown paths get 403
+        assertThat(rest.exchange("/api/products/unknown-path", HttpMethod.GET, req, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test @DisplayName("Routing — wrong method on search → 405 (method not allowed)")
+    void wrongMethodOnSearch_403() {
+        var req = new HttpEntity<>(bearer(viewerToken));
+        // POST to the search endpoint: Spring MVC detects the method mismatch and
+        // GlobalExceptionHandler.handleMethodNotAllowed returns 405.
+        assertThat(rest.exchange("/api/products/search", HttpMethod.POST, req, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
     }
 
     private void assertBadRequest(String url) {

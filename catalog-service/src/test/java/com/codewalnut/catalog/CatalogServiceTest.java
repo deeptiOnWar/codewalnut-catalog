@@ -40,6 +40,31 @@ class CatalogServiceTest {
         assertThat(service.search("   ", "", 0, 20).total()).isEqualTo(2L);
     }
 
+    @Test @DisplayName("q is trimmed and lowercased before Mongo query")
+    void qNormalisedBeforeQuery() {
+        var captor = org.mockito.ArgumentCaptor.forClass(org.springframework.data.mongodb.core.query.Query.class);
+        when(mongo.count(captor.capture(), eq(Product.class))).thenReturn(0L);
+        when(mongo.find(any(Query.class), eq(Product.class))).thenReturn(List.of());
+        service.search("  ALPHA  ", "", 0, 20);
+        // The captured count query's criteria document should contain the normalised form
+        String queryJson = captor.getValue().getQueryObject().toJson();
+        assertThat(queryJson).contains("alpha");
+        assertThat(queryJson).doesNotContain("ALPHA");
+        assertThat(queryJson).doesNotContain("  ");
+    }
+
+    @Test @DisplayName("Pattern.quote is applied — regex metacharacters are literal")
+    void patternQuoteApplied() {
+        var captor = org.mockito.ArgumentCaptor.forClass(org.springframework.data.mongodb.core.query.Query.class);
+        when(mongo.count(captor.capture(), eq(Product.class))).thenReturn(0L);
+        when(mongo.find(any(Query.class), eq(Product.class))).thenReturn(List.of());
+        service.search("a+b", "", 0, 20);
+        String queryJson = captor.getValue().getQueryObject().toJson();
+        // Pattern.quote wraps in \Q...\E — verify the query does not treat + as a quantifier
+        assertThat(queryJson).contains("\\Q");
+        assertThat(queryJson).contains("\\E");
+    }
+
     @Test @DisplayName("Invalid category throws 400")
     void invalidCategory_throws400() {
         assertThatThrownBy(() -> service.search("alpha", "TO", 0, 20))
