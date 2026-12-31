@@ -54,8 +54,7 @@ public class CatalogController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid size parameter");
         }
 
-        log.info("Search request — q='{}', category='{}', page={}, size={}", 
-                 q.length() > 80 ? q.substring(0, 80) + "…" : q, category, pageInt, sizeInt);
+        log.info("Search request — category='{}', page={}, size={}", category, pageInt, sizeInt);
         SearchResponse response = service.search(q, category, pageInt, sizeInt);
         log.info("Search returned {} of {} total results", response.items().size(), response.total());
         return response;

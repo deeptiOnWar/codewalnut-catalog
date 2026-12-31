@@ -318,8 +318,16 @@ npx playwright test --config=e2e/playwright.config.js
 - Identifying the `+`-as-space Spring `@RequestParam` decoding issue (spec A4); the fix of reading from the raw query string was verified by running the specific test case
 - Drafting `GlobalExceptionHandler`; the shape was verified by running curl against each error path
 - Writing test cases for acceptance criteria A1–A7; each was run against the live stack and confirmed
+- Identifying the browser space-encoding bug (`URLSearchParams` sending `+` for spaces) and fixing `api.js` to use `%20`
+- Writing the `scripts/benchmark.sh` script and `e2e/search.spec.js` Playwright tests
 
 All generated code was read, understood, and verified before commit. No code was blindly accepted.
+
+### Known gaps
+
+- **Playwright tests** — `e2e/search.spec.js` is written and covers all A3–A9 browser journeys, but the test run output has not been committed. Run with `npx playwright test --config=e2e/playwright.config.js` against the live stack.
+- **Benchmark output** — `scripts/benchmark.sh` is reproducible but no run output is committed. The p95 figure in the performance section above was measured manually; re-run with the script to verify.
+- **MongoDB explain output** — index use for the quoted-regex prefix search is reasoned from the index structure but no `explain('executionStats')` JSON has been captured and committed.
 
 ---
 

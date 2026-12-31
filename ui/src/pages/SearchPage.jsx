@@ -14,6 +14,7 @@ export default function SearchPage({ onLogout }) {
   const [result,     setResult]     = useState(null)   // { items, total, totalPages }
   const [loading,    setLoading]    = useState(false)
   const [error,      setError]      = useState('')
+  const [hideMsg,    setHideMsg]    = useState('')
 
   const abortRef      = useRef(null)
   const debounceRef   = useRef(null)
@@ -88,6 +89,8 @@ export default function SearchPage({ onLogout }) {
   async function handleHide(id) {
     try {
       await setVisibility(id, false)
+      setHideMsg(`Product ${id} hidden.`)
+      setTimeout(() => setHideMsg(''), 3000)
       doSearch(q, category, page)
     } catch (err) {
       if (err.response?.status === 401) { auth.clearSession(); onLogout(); return }
@@ -141,6 +144,13 @@ export default function SearchPage({ onLogout }) {
       {error && (
         <div className="alert alert-danger" role="alert" aria-live="assertive">
           {error}
+        </div>
+      )}
+
+      {/* Hide confirmation */}
+      {hideMsg && (
+        <div className="alert alert-success" role="status" aria-live="polite">
+          {hideMsg}
         </div>
       )}
 

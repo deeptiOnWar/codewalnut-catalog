@@ -72,12 +72,15 @@ class CatalogServiceTest {
                 .hasMessageContaining("Invalid category");
     }
 
-    @Test @DisplayName("Valid categories do not throw")
+    @Test @DisplayName("Valid categories do not throw and apply category filter")
     void validCategories_ok() {
         for (String cat : List.of("TOOLS", "OFFICE", "ELECTRONICS")) {
-            when(mongo.count(any(), eq(Product.class))).thenReturn(0L);
+            var captor = org.mockito.ArgumentCaptor.forClass(Query.class);
+            when(mongo.count(captor.capture(), eq(Product.class))).thenReturn(0L);
             when(mongo.find(any(), eq(Product.class))).thenReturn(List.of());
             assertThatCode(() -> service.search("", cat, 0, 20)).doesNotThrowAnyException();
+            String json = captor.getValue().getQueryObject().toJson();
+            assertThat(json).contains(cat);
         }
     }
 
