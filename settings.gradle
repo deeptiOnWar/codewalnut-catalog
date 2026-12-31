@@ -1,3 +1,0 @@
-rootProject.name = 'codewalnut-catalog'
-include 'auth-service'
-include 'catalog-service'
