@@ -1,0 +1,15 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  data:
+    mongodb:
+      uri: ${MONGO_AUTH_URI:mongodb://localhost:27017/auth-db}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:ThisIsAVeryLongSecretKeyForJWTSigningThatIsAtLeast256BitsLong12345}
+    expiry-minutes: 30
+    issuer: codewalnut-catalog
