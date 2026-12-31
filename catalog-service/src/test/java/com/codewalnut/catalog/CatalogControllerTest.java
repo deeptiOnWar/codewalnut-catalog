@@ -114,8 +114,11 @@ class CatalogControllerTest {
     // A4
     @Test @DisplayName("A4 — q=A+B → FIX-005 only (literal)")
     void a4_plusLiteral() {
-        // Send q=A+B with + percent-encoded so it arrives as literal plus, not space
-        var uri = java.net.URI.create("/api/products/search?q=A%2BB");
+        // Build URI manually to avoid TestRestTemplate treating '+' as space
+        var uri = org.springframework.web.util.UriComponentsBuilder
+                .fromUriString("/api/products/search")
+                .queryParam("q", "A+B")
+                .build(true).toUri();
         var req = new HttpEntity<>(bearer(viewerToken));
         var res = rest.exchange(uri, HttpMethod.GET, req, SearchResponse.class);
         assertThat(res.getBody().items().stream().map(SearchResponse.ProductView::id).toList())
