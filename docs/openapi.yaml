@@ -1,0 +1,310 @@
+openapi: 3.0.3
+info:
+  title: SearchHub Catalog API
+  description: >
+    Spring Boot search API for the CodeWalnut SearchHub catalog exercise.
+    Two services: auth-service (port 8081) and catalog-service (port 8082).
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8081
+    description: Auth service
+  - url: http://localhost:8082
+    description: Catalog service
+
+tags:
+  - name: Auth
+    description: Login and JWT issuance
+  - name: Products
+    description: Search and visibility management
+
+paths:
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login and get a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              viewer:
+                summary: Viewer login
+                value: { username: viewer, password: "ViewerDemo123!" }
+              admin:
+                summary: Admin login
+                value: { username: admin, password: "AdminDemo123!" }
+      responses:
+        '200':
+          description: Successful login
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiJ9...
+                role: VIEWER
+        '400':
+          description: Blank username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: must not be blank
+        '401':
+          description: Unknown user or wrong password (same message for both)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid credentials
+
+  /api/products/search:
+    get:
+      tags: [Products]
+      summary: Search products by name prefix and category
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: >
+            Name prefix to search. Trimmed and lowercased (Locale.ROOT) before matching
+            against nameKey. Blank matches all active products. Max 80 chars after trim.
+            Regex characters are treated as literals.
+          schema:
+            type: string
+            default: ""
+            maxLength: 80
+          example: alpha
+        - name: category
+          in: query
+          description: Exact category filter. Empty means all categories.
+          schema:
+            type: string
+            default: ""
+            enum: [TOOLS, OFFICE, ELECTRONICS, ""]
+          example: TOOLS
+        - name: page
+          in: query
+          description: Zero-based page number (0–1000).
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+            maximum: 1000
+          example: 0
+        - name: size
+          in: query
+          description: Page size (1–100).
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          example: 20
+      responses:
+        '200':
+          description: Paginated search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+              examples:
+                alphaTools:
+                  summary: q=alpha, category=TOOLS, size=2, page=0
+                  value:
+                    items:
+                      - id: FIX-001
+                        name: Alpha Drill
+                        category: TOOLS
+                        priceCents: 10000
+                      - id: FIX-002
+                        name: Alpha Drill
+                        category: TOOLS
+                        priceCents: 12000
+                    page: 0
+                    size: 2
+                    total: 3
+                    totalPages: 2
+                noResults:
+                  summary: No matches
+                  value:
+                    items: []
+                    page: 0
+                    size: 20
+                    total: 0
+                    totalPages: 0
+        '400':
+          description: Invalid parameter (bad category, out-of-range page/size, q too long)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                badCategory:
+                  value: { error: "Invalid category: TO" }
+                badPage:
+                  value: { error: "page must be between 0 and 1000" }
+                badSize:
+                  value: { error: "size must be between 1 and 100" }
+                qTooLong:
+                  value: { error: "q must not exceed 80 characters after trimming" }
+        '401':
+          description: Missing, malformed, expired or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Valid token but insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/products/{id}/visibility:
+    patch:
+      tags: [Products]
+      summary: Hide or unhide a product (ADMIN only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: FIX-001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisibilityRequest'
+            examples:
+              hide:
+                summary: Hide product
+                value: { active: false }
+              unhide:
+                summary: Unhide product
+                value: { active: true }
+      responses:
+        '204':
+          description: Visibility updated successfully
+        '400':
+          description: Missing or invalid active field
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Viewer role cannot update visibility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Product ID not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          example: viewer
+        password:
+          type: string
+          minLength: 1
+          example: "ViewerDemo123!"
+
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          example: eyJhbGciOiJIUzI1NiJ9...
+        role:
+          type: string
+          enum: [VIEWER, ADMIN]
+          example: VIEWER
+
+    ProductDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: FIX-001
+        name:
+          type: string
+          example: Alpha Drill
+        category:
+          type: string
+          enum: [TOOLS, OFFICE, ELECTRONICS]
+          example: TOOLS
+        priceCents:
+          type: integer
+          example: 10000
+
+    SearchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDto'
+        page:
+          type: integer
+          example: 0
+        size:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          format: int64
+          example: 3
+        totalPages:
+          type: integer
+          example: 2
+
+    VisibilityRequest:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+          example: false
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Invalid credentials
